@@ -7,6 +7,7 @@
 import 'dart:io';
 
 import 'package:code_assets/code_assets.dart';
+import 'package:hooks/hooks.dart';
 import 'package:test/test.dart';
 
 import '../../hook/build.dart' as hook;
@@ -42,6 +43,29 @@ void main() {
         await testCodeBuildHook(
           mainMethod: hook.main,
           targetOS: OS.windows,
+          check: (input, output) {
+            expect([
+              for (final asset in output.assets.code) asset.id,
+            ], equals(['package:aud_midi_windows/aud_midi_windows_shim']));
+          },
+        );
+      },
+      testOn: 'windows',
+      skip: _noVcvars,
+    );
+
+    test(
+      'builds the shim with Windows MIDI Services and the bundled projection',
+      () async {
+        await testCodeBuildHook(
+          mainMethod: hook.main,
+          targetOS: OS.windows,
+          userDefines: PackageUserDefines(
+            workspacePubspec: PackageUserDefinesSource(
+              defines: {'midi2': true},
+              basePath: Directory.current.uri,
+            ),
+          ),
           check: (input, output) {
             expect([
               for (final asset in output.assets.code) asset.id,

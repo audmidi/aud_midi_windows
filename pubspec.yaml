@@ -27,3 +27,7 @@ dependencies:
   logging: ^1.3.0
   native_toolchain_c: ^0.19.6
   win32: ^6.4.0
+hooks:
+  user_defines:
+    aud_midi_windows:
+      midi2: true
