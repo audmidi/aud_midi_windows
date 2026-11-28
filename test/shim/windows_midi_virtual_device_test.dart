@@ -6,12 +6,19 @@
 
 // Integration test of the virtual devices of Windows MIDI Services against
 // the real shim. It needs Windows with the Windows.Devices.Midi2 API: in
-// the box, or `Windows.Devices.Midi2.dll` loaded before the backend starts,
+// the box, `Windows.Devices.Midi2.dll` next to the executable or loaded
+// before the backend starts, or an installed Windows MIDI Services runtime,
 // see the README. Without virtual devices the test skips.
+//
+// It runs only with AUD_MIDI_WINDOWS_TEST_VIRTUAL_DEVICES=1: where the fix
+// of microsoft/MIDI#1047 is not active yet, removing a virtual device leaves
+// midisrv hanging until it is restarted, and every later test of Windows
+// MIDI Services hangs with it.
 @TestOn('windows')
 library;
 
 import 'dart:async';
+import 'dart:io';
 
 import 'package:aud_midi_core/aud_midi_core.dart';
 import 'package:aud_midi_standard/aud_midi_standard.dart';
@@ -45,8 +52,16 @@ final class _Host implements MidiBackendHost {
   }
 }
 
+/// The variable that turns this test on.
+const _optIn = 'AUD_MIDI_WINDOWS_TEST_VIRTUAL_DEVICES';
+
+final _skip = Platform.environment[_optIn] == '1'
+    ? null
+    : 'removing a virtual device can leave midisrv hanging; '
+          'set $_optIn=1 to run it';
+
 void main() {
-  group('A virtual device of Windows MIDI Services', () {
+  group('A virtual device of Windows MIDI Services', skip: _skip, () {
     late WindowsMidiBackend owner;
     late _Host ownerHost;
     late WindowsMidiBackend listener;

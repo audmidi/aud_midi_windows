@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0 - 2026-11-28
+
+### Changed
+
+- Find the installed Windows MIDI Services runtime
+
 ## 1.1.0 - 2026-11-28
 
 ### Changed

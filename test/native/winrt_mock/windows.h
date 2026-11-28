@@ -27,5 +27,24 @@ typedef union _LARGE_INTEGER {
 BOOL QueryPerformanceCounter(LARGE_INTEGER* value);
 BOOL QueryPerformanceFrequency(LARGE_INTEGER* value);
 
+typedef uint32_t DWORD;
+typedef long LSTATUS;
+typedef void* HANDLE;
+typedef struct HKEY__* HKEY;
+typedef struct HINSTANCE__* HMODULE;
+
+#define HKEY_LOCAL_MACHINE ((HKEY)(uintptr_t)0x80000002)
+#define ERROR_SUCCESS 0L
+#define RRF_RT_REG_SZ 0x00000002
+#define LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR 0x00000100
+#define LOAD_LIBRARY_SEARCH_DEFAULT_DIRS 0x00001000
+#define INVALID_FILE_ATTRIBUTES ((DWORD)-1)
+#define FILE_ATTRIBUTE_DIRECTORY 0x00000010
+
+LSTATUS RegGetValueW(HKEY key, const wchar_t* sub_key, const wchar_t* value,
+                     DWORD flags, DWORD* type, void* data, DWORD* size);
+HMODULE LoadLibraryExW(const wchar_t* file, HANDLE file_handle, DWORD flags);
+DWORD GetFileAttributesW(const wchar_t* file);
+
 #define FAILED(hr) (((HRESULT)(hr)) < 0)
 #define SUCCEEDED(hr) (((HRESULT)(hr)) >= 0)
