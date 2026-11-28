@@ -265,6 +265,44 @@ Outcome Finish(foundation::IAsyncOperation<T> const& operation,
 
 #if AUD_MIDI_WITH_MIDI2
 
+// Reads a value of kMidi2InstallKey under HKEY_LOCAL_MACHINE, which only
+// administrators can change.
+std::optional<std::wstring> ReadMidi2InstallValue(const wchar_t* name) {
+  DWORD size = 0;
+  if (RegGetValueW(HKEY_LOCAL_MACHINE, kMidi2InstallKey, name, RRF_RT_REG_SZ,
+                   nullptr, nullptr, &size) != ERROR_SUCCESS ||
+      size < sizeof(wchar_t)) {
+    return std::nullopt;
+  }
+  std::wstring value(size / sizeof(wchar_t), L'\0');
+  if (RegGetValueW(HKEY_LOCAL_MACHINE, kMidi2InstallKey, name, RRF_RT_REG_SZ,
+                   nullptr, value.data(), &size) != ERROR_SUCCESS) {
+    return std::nullopt;
+  }
+  const size_t end = value.find(L'\0');
+  if (end != std::wstring::npos) value.resize(end);
+  return value;
+}
+
+bool IsFile(const std::wstring& path) {
+  const DWORD attributes = GetFileAttributesW(path.c_str());
+  return attributes != INVALID_FILE_ATTRIBUTES &&
+         (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0;
+}
+
+// Loads Windows.Devices.Midi2.dll of an installed Windows MIDI Services and
+// keeps it loaded for the life of the process; returns whether it is
+// loaded. For a class that Windows does not register, C++/WinRT looks for
+// its library only next to the executable and in System32, but takes a
+// library of that name that is already loaded, so every Windows.Devices.Midi2
+// class activates from this one afterwards.
+bool LoadInstalledMidi2Library() {
+  const auto path = FindInstalledMidi2Library(ReadMidi2InstallValue, IsFile);
+  return path && LoadLibraryExW(path->c_str(), nullptr,
+                                LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR |
+                                    LOAD_LIBRARY_SEARCH_DEFAULT_DIRS) != nullptr;
+}
+
 uint32_t LoadU32(const uint8_t* bytes) noexcept {
   return static_cast<uint32_t>(bytes[0]) |
          static_cast<uint32_t>(bytes[1]) << 8 |
@@ -1189,12 +1227,18 @@ class Core : public std::enable_shared_from_this<Core> {
   // ...........................................................................
   // Windows MIDI Services
 
+  // Asks for MidiApi as Windows and C++/WinRT find it: registered, next to
+  // the executable or in System32. Only when none of them has it, the
+  // library of an installed Windows MIDI Services is loaded and asked.
   void DetectMidi2() {
     try {
-      winrt::hresult_error error;
-      const auto statics =
-          winrt::try_get_activation_factory<midi2::MidiApi, midi2::IMidiApiStatics>(
-              error);
+      const auto activate = [] {
+        winrt::hresult_error error;
+        return winrt::try_get_activation_factory<midi2::MidiApi,
+                                                 midi2::IMidiApiStatics>(error);
+      };
+      auto statics = activate();
+      if (!statics && LoadInstalledMidi2Library()) statics = activate();
       if (!statics || !statics.EnsureServiceAvailable()) return;
       const auto mode = statics.GetCurrentlySelectedApiMode();
       if (mode == midi2::MidiApiMode::LegacyMode) return;

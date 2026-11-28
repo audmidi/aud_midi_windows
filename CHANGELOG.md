@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- Find the installed Windows MIDI Services runtime
+
 ## 1.1.0 - 2026-11-28
 
 ### Changed
@@ -38,6 +44,7 @@
 - Upgrade aud_midi_standard to 0.2.0
 
 - Lift the lock file to the newest resolvable versions
+
 
 ## 0.1.3 - 2026-10-24
 

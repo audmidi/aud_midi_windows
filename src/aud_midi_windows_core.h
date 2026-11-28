@@ -932,6 +932,65 @@ class BleAdvertisementFilter {
 };
 
 // ###########################################################################
+// Windows MIDI Services install
+
+// The key under HKEY_LOCAL_MACHINE where the installer of the Windows MIDI
+// Services runtime and tools records the programs it installs.
+inline constexpr wchar_t kMidi2InstallKey[] =
+    L"SOFTWARE\\Microsoft\\Windows MIDI Services\\Desktop App SDK Runtime";
+
+// The values of kMidi2InstallKey that hold the full path of a program the
+// installer puts next to the app SDK runtime, in the order they are tried.
+inline constexpr std::array<const wchar_t*, 2> kMidi2InstallPrograms = {
+    L"MidiDiag", L"MidiConsole"};
+
+// The app SDK runtime and the resources it needs beside it.
+inline constexpr wchar_t kMidi2Library[] = L"Windows.Devices.Midi2.dll";
+inline constexpr wchar_t kMidi2Resources[] = L"Windows.Devices.Midi2.pri";
+
+// Returns the folder of program, a full path such as
+// C:\Program Files\Windows MIDI Services\Tools\midi.exe, with its trailing
+// separator. Surrounding quotes are dropped. Returns nothing for a path that
+// does not start with a drive, so that nothing is ever looked up relative to
+// the working directory or on a network share.
+inline std::optional<std::wstring> FolderOfProgram(std::wstring_view program) {
+  if (program.size() >= 2 && program.front() == L'"' &&
+      program.back() == L'"') {
+    program = program.substr(1, program.size() - 2);
+  }
+  const auto is_letter = [](wchar_t c) {
+    return (c >= L'A' && c <= L'Z') || (c >= L'a' && c <= L'z');
+  };
+  const auto is_separator = [](wchar_t c) { return c == L'\\' || c == L'/'; };
+  if (program.size() < 4 || !is_letter(program[0]) || program[1] != L':' ||
+      !is_separator(program[2])) {
+    return std::nullopt;
+  }
+  return std::wstring(program.substr(0, program.find_last_of(L"\\/") + 1));
+}
+
+// Finds the app SDK runtime of an installed Windows MIDI Services: the
+// library in the folder of the first recorded program whose folder holds
+// both the library and its resources. read_value returns a value of
+// kMidi2InstallKey, or nothing; is_file tells whether a file exists.
+inline std::optional<std::wstring> FindInstalledMidi2Library(
+    const std::function<std::optional<std::wstring>(const wchar_t* name)>&
+        read_value,
+    const std::function<bool(const std::wstring& path)>& is_file) {
+  for (const wchar_t* name : kMidi2InstallPrograms) {
+    const auto program = read_value(name);
+    if (!program) continue;
+    const auto folder = FolderOfProgram(*program);
+    if (!folder) continue;
+    std::wstring library = *folder + kMidi2Library;
+    if (is_file(library) && is_file(*folder + kMidi2Resources)) {
+      return library;
+    }
+  }
+  return std::nullopt;
+}
+
+// ###########################################################################
 // Errors
 
 // Returns the message of the last failure on the calling thread.

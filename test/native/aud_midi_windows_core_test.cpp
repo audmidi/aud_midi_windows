@@ -13,6 +13,9 @@
 #include <cstdio>
 #include <fstream>
 #include <iostream>
+#include <map>
+#include <optional>
+#include <set>
 #include <sstream>
 #include <string>
 #include <thread>
@@ -433,6 +436,58 @@ void TestBleFilter() {
 }
 
 // ###########################################################################
+// Windows MIDI Services install
+
+void TestMidi2Install() {
+  using Folder = std::optional<std::wstring>;
+  CHECK(amw::FolderOfProgram(
+            L"C:\\Program Files\\Windows MIDI Services\\Tools\\midi.exe") ==
+        Folder(L"C:\\Program Files\\Windows MIDI Services\\Tools\\"));
+  CHECK(amw::FolderOfProgram(L"\"d:/MIDI/midi.exe\"") == Folder(L"d:/MIDI/"));
+  CHECK(amw::FolderOfProgram(L"C:\\midi.exe") == Folder(L"C:\\"));
+  // Relative paths, shares and malformed values.
+  CHECK(!amw::FolderOfProgram(L"midi.exe"));
+  CHECK(!amw::FolderOfProgram(L"Tools\\midi.exe"));
+  CHECK(!amw::FolderOfProgram(L"\\\\server\\share\\midi.exe"));
+  CHECK(!amw::FolderOfProgram(L"C:midi.exe"));
+  CHECK(!amw::FolderOfProgram(L"1:\\midi.exe"));
+  CHECK(!amw::FolderOfProgram(L"C:\\"));
+  CHECK(!amw::FolderOfProgram(L"\""));
+  CHECK(!amw::FolderOfProgram(L""));
+
+  const std::wstring tools = L"C:\\Program Files\\Windows MIDI Services\\Tools\\";
+  const std::wstring library = tools + L"Windows.Devices.Midi2.dll";
+  std::map<std::wstring, std::wstring> values;
+  std::set<std::wstring> files;
+  const auto find = [&] {
+    return amw::FindInstalledMidi2Library(
+        [&](const wchar_t* name) -> std::optional<std::wstring> {
+          const auto it = values.find(name);
+          if (it == values.end()) return std::nullopt;
+          return it->second;
+        },
+        [&](const std::wstring& path) { return files.count(path) > 0; });
+  };
+  // Nothing installed.
+  CHECK(!find());
+  // A recorded program without the runtime beside it.
+  values[L"MidiDiag"] = tools + L"mididiag.exe";
+  CHECK(!find());
+  // The library without its resources.
+  files.insert(library);
+  CHECK(!find());
+  files.insert(tools + L"Windows.Devices.Midi2.pri");
+  CHECK(find() == Folder(library));
+  // MidiConsole when MidiDiag is unusable.
+  values[L"MidiDiag"] = L"mididiag.exe";
+  CHECK(!find());
+  values[L"MidiConsole"] = tools + L"midi.exe";
+  CHECK(find() == Folder(library));
+  values.erase(L"MidiDiag");
+  CHECK(find() == Folder(library));
+}
+
+// ###########################################################################
 // Errors
 
 void TestErrors() {
@@ -666,6 +721,7 @@ int main(int argc, char** argv) {
   TestPortQueue();
   TestThreading();
   TestBleFilter();
+  TestMidi2Install();
   TestErrors();
   TestVirtualSpec();
   TestGoldens(argv[1], update);

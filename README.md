@@ -78,13 +78,25 @@ point `midi2_include` at it:
 At runtime the shim asks for `MidiApi` (`try_get_activation_factory`),
 `EnsureServiceAvailable` and the API mode; without them it reports byte
 ports only. Windows 11 25H2 ships the MIDI service (`midisrv`) and its
-transports, but not the app API: where `Windows.Devices.Midi2` is not
-registered, `Windows.Devices.Midi2.dll` of the package
-(`runtimes\win-<arch>\native`) must lie next to the executable, or be
-loaded before the backend starts. Windows MIDI Services before the
-November 2026 release can hang when a virtual device is torn down
-(microsoft/MIDI#1047). The first port enumeration after a restart of
-Windows waits about 10 seconds until `midisrv` runs.
+transports, but not the app API. Where `Windows.Devices.Midi2` is not
+registered, the shim takes `Windows.Devices.Midi2.dll` from the first of
+these places:
+
+1. Next to the executable, e.g. from the package
+   (`runtimes\win-<arch>\native`), or loaded before the backend starts
+2. System32
+3. An installed Windows MIDI Services runtime
+   ([aka.ms/midi](https://aka.ms/midi)): the folder of the program that
+   `MidiDiag` or `MidiConsole` under
+   `HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows MIDI Services\Desktop App SDK Runtime`
+   names, e.g. `C:\Program Files\Windows MIDI Services\Tools`, when it
+   holds the DLL and `Windows.Devices.Midi2.pri`; only absolute paths on
+   a drive count. The shim loads the DLL from there and keeps it loaded.
+
+Windows MIDI Services before the November 2026 release can hang when a
+virtual device is torn down (microsoft/MIDI#1047). The first port
+enumeration after a restart of Windows waits about 10 seconds until
+`midisrv` runs.
 
 ### Permissions and packaging
 
@@ -291,11 +303,20 @@ Windows-only tests:
 - `test/shim/windows_midi_ffi_shim_test.dart`: context, clock, every
   port opened and closed, UMP loopback through the diagnostic loopback
   endpoints (Midi2), byte loopback through a loopMIDI-style driver, a
-  note on the Microsoft GS Wavetable Synth (smoke test).
+  note on the Microsoft GS Wavetable Synth (smoke test). It hangs while
+  `midisrv` hangs.
 - `test/shim/windows_midi_virtual_device_test.dart`: a virtual device
   appears as a MIDI 1.0 input to another backend, a note arrives there,
   and the input goes away with the device; skips without virtual
-  devices.
+  devices. It runs only with `AUD_MIDI_WINDOWS_TEST_VIRTUAL_DEVICES=1`:
+  where the fix of microsoft/MIDI#1047 is not active yet, removing the
+  device leaves `midisrv` hanging until the service is restarted as
+  administrator.
+
+  ```powershell
+  $env:AUD_MIDI_WINDOWS_TEST_VIRTUAL_DEVICES = '1'; dart test test/shim/windows_midi_virtual_device_test.dart
+  ```
+
 - `test/advertiser/windows_dns_sd_ffi_api_test.dart`: registers and
   withdraws `_apple-midi._udp` and `_midi2._udp` services.
 - `test/hook/build_test.dart`: the hook emits the shim, also with Midi2.
