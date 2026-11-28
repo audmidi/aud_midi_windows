@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.1 - 2026-11-28
+
+### Changed
+
+- Document the teardown hang of Windows MIDI Services
+
 ## 1.2.0 - 2026-11-28
 
 ### Changed

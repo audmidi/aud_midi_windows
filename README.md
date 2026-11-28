@@ -93,10 +93,34 @@ these places:
    holds the DLL and `Windows.Devices.Midi2.pri`; only absolute paths on
    a drive count. The shim loads the DLL from there and keeps it loaded.
 
-Windows MIDI Services before the November 2026 release can hang when a
-virtual device is torn down (microsoft/MIDI#1047). The first port
-enumeration after a restart of Windows waits about 10 seconds until
-`midisrv` runs.
+The first port enumeration after a restart of Windows waits about 10
+seconds until `midisrv` runs.
+
+### When midisrv hangs
+
+Windows MIDI Services before its fix of late November 2026 hangs when the
+app side of a virtual device goes away (microsoft/MIDI#1047): `midisrv`
+waits for a lock it already holds. Every way the app side goes away
+triggers it: closing the handle of the virtual device
+(`DisconnectEndpointConnection`), closing the session, and the end of the
+process, also by force. So no order of teardown in the shim avoids it.
+
+While `midisrv` hangs:
+
+- creating a virtual device fails after about 10 seconds with
+  `0x800705B4` (`ERROR_TIMEOUT`), or opening a session does not return;
+  `amw_create` waits for the detection of the features and hangs with it
+- opening WinMM ports hangs as well
+- `Restart-Service midisrv` stays in "Stop pending"
+
+Ending `MidiSrv.exe` as administrator, e.g. `taskkill /F /IM midisrv.exe`,
+recovers it; the service starts again on its next use. A restart of
+Windows mostly helps too. Microsoft ships the fix behind servicing switches
+with the optional update KB5132057 of November 2026 (25H2 build
+26200.10075), switched on in stages within about 30 days, and for every
+other PC from about mid January 2027. An app that creates virtual devices
+should bound its start with a timeout of its own and tell the user how to
+recover.
 
 ### Permissions and packaging
 
