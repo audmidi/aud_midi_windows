@@ -95,10 +95,36 @@ dieser Orte:
    einem Laufwerk zählen. Der Shim lädt die DLL von dort und hält sie
    geladen.
 
-Windows MIDI Services vor dem Release vom November 2026 kann beim Abbau
-eines virtuellen Geräts hängen (microsoft/MIDI#1047). Die erste
-Port-Aufzählung nach einem Neustart von Windows wartet etwa 10 Sekunden,
-bis `midisrv` läuft.
+Die erste Port-Aufzählung nach einem Neustart von Windows wartet etwa 10
+Sekunden, bis `midisrv` läuft.
+
+### Wenn midisrv hängt
+
+Windows MIDI Services hängt vor seiner Korrektur von Ende November 2026,
+wenn die App-Seite eines virtuellen Geräts verschwindet
+(microsoft/MIDI#1047): `midisrv` wartet auf eine Sperre, die es selbst
+hält. Jeder Weg, auf dem die App-Seite verschwindet, löst das aus: das
+Handle des virtuellen Geräts schließen (`DisconnectEndpointConnection`),
+die Session schließen und das Ende des Prozesses, auch ein erzwungenes.
+Keine Reihenfolge beim Abbau im Shim vermeidet es also.
+
+Solange `midisrv` hängt:
+
+- schlägt das Anlegen eines virtuellen Geräts nach etwa 10 Sekunden mit
+  `0x800705B4` (`ERROR_TIMEOUT`) fehl, oder das Öffnen einer Session kehrt
+  nicht zurück; `amw_create` wartet auf die Erkennung der Features und
+  hängt mit
+- hängt auch das Öffnen von WinMM-Ports
+- bleibt `Restart-Service midisrv` in „Wird beendet“ stehen
+
+`MidiSrv.exe` als Administrator zu beenden, etwa mit
+`taskkill /F /IM midisrv.exe`, löst es; der Dienst startet bei der nächsten
+Nutzung von selbst. Ein Neustart von Windows hilft meist auch. Microsoft
+liefert die Korrektur hinter Servicing-Schaltern mit dem optionalen Update
+KB5132057 vom November 2026 (25H2 Build 26200.10075) aus, stufenweise
+binnen etwa 30 Tagen eingeschaltet, und für alle anderen PCs ab etwa Mitte
+Januar 2027. Eine App, die virtuelle Geräte anlegt, sollte ihren Start mit
+einer eigenen Frist begrenzen und dem Nutzer sagen, wie es weitergeht.
 
 ### Berechtigungen und Paketierung
 
