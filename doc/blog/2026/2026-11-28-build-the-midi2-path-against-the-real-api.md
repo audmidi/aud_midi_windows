@@ -38,6 +38,9 @@ found in the LICENSE file in the root of this package.
   `midi2: true`; `midi2_include` still points at a projection of one's own
 - The headers need C++/WinRT 2.0.250303.5, the one of Windows SDK
   10.0.26100; another SDK takes its own projection
+- When the newest Windows SDK of the PC brings another C++/WinRT, the hook
+  stops before the build and asks to update Windows and to install Windows
+  SDK 10.0.26100; a `static_assert` with the same words catches the rest
 - The `Windows.Devices.Midi2.dll` itself is not bundled: Windows registers
   the API, or the app places the DLL next to its executable
 

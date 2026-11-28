@@ -4,6 +4,7 @@
 // Use of this source code is governed by terms that can be
 // found in the LICENSE file in the root of this package.
 
+import 'package:aud_midi_windows/src/sdk/midi2_sdk_check.dart';
 import 'package:code_assets/code_assets.dart';
 import 'package:hooks/hooks.dart';
 import 'package:native_toolchain_c/native_toolchain_c.dart';
@@ -33,9 +34,13 @@ void main(List<String> args) async {
     if (!input.config.buildCodeAssets) return;
     if (input.config.code.targetOS != OS.windows) return;
     final midi2 = input.userDefines['midi2'] == true;
+    final ownInclude = input.userDefines.path('midi2_include');
+    final bundled = midi2 && ownInclude == null;
+    // Stops with what to install when the newest Windows SDK does not
+    // bring the C++/WinRT of the bundled projection.
+    if (bundled) Midi2SdkCheck.platform().check();
     final midi2Include =
-        input.userDefines.path('midi2_include') ??
-        input.packageRoot.resolve('third_party/midi2/');
+        ownInclude ?? input.packageRoot.resolve('third_party/midi2/');
     await CBuilder.library(
       name: 'aud_midi_windows',
       assetName: 'aud_midi_windows_shim',
@@ -49,6 +54,7 @@ void main(List<String> args) async {
         'UNICODE': null,
         '_UNICODE': null,
         if (midi2) 'AUD_MIDI_WITH_MIDI2': '1',
+        if (bundled) 'AUD_MIDI_BUNDLED_MIDI2': '1',
       },
       libraries: const ['WindowsApp', 'ole32'],
     ).run(input: input, output: output);

@@ -58,8 +58,10 @@ hooks:
 ```
 
 Die mitgelieferte Projektion braucht C++/WinRT 2.0.250303.5, das des
-Windows SDK 10.0.26100. Mit einem anderen C++/WinRT die Projektion selbst
-erzeugen und `midi2_include` darauf zeigen lassen:
+Windows SDK 10.0.26100. Bringt das neueste Windows SDK des PCs ein anderes
+mit, hält der Hook an und bittet, Windows zu aktualisieren und das Windows
+SDK 10.0.26100 zu installieren. Mit einem anderen C++/WinRT die Projektion
+selbst erzeugen und `midi2_include` darauf zeigen lassen:
 
 1. `Windows.Devices.Midi2.<version>.nupkg` aus den
    [Releases von microsoft/MIDI](https://github.com/microsoft/MIDI/releases)
