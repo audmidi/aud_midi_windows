@@ -44,37 +44,48 @@ zum Code-Asset `package:aud_midi_windows/aud_midi_windows_shim`.
 
 ### Windows MIDI Services einschalten
 
-Der Midi2-Pfad wird nur mit `AUD_MIDI_WITH_MIDI2` kompiliert, weil die
-Projektion von `Windows.Devices.Midi2` aus NuGet kommt, nicht aus dem
-Windows SDK:
+Der Midi2-Pfad wird nur mit `AUD_MIDI_WITH_MIDI2` kompiliert. Die
+Projektion von `Windows.Devices.Midi2` gehört nicht zum Windows SDK; das
+Paket bringt sie in `third_party/midi2` mit, erzeugt aus dem
+API-Surface-Lock `Windows.Devices.Midi2` 0.99.92-preview.11. In der
+`pubspec.yaml` der App einschalten:
 
-1. Die NuGet-Pakete `Windows.Devices.Midi2` (winmd) und
-   `Microsoft.Windows.CppWinRT` 3.x (`cppwinrt.exe`) holen.
-2. Die Projektion samt dem referenzierten Windows SDK aus dem entpackten
-   Paket `Windows.Devices.Midi2` erzeugen:
+```yaml
+hooks:
+  user_defines:
+    aud_midi_windows:
+      midi2: true
+```
+
+Die mitgelieferte Projektion braucht C++/WinRT 2.0.250303.5, das des
+Windows SDK 10.0.26100. Bringt das neueste Windows SDK des PCs ein anderes
+mit, hält der Hook an und bittet, Windows zu aktualisieren und das Windows
+SDK 10.0.26100 zu installieren. Mit einem anderen C++/WinRT die Projektion
+selbst erzeugen und `midi2_include` darauf zeigen lassen:
+
+1. `Windows.Devices.Midi2.<version>.nupkg` aus den
+   [Releases von microsoft/MIDI](https://github.com/microsoft/MIDI/releases)
+   laden (es liegt nicht auf nuget.org) und entpacken.
+2. Die Projektion mit dem `cppwinrt.exe` des Windows SDK
+   (`Windows Kits\10\bin\<version>\x64`) erzeugen:
 
    ```powershell
    cppwinrt -input Windows.Devices.Midi2\ref\native\Windows.Devices.Midi2.winmd `
      -reference sdk -output third_party\midi2
    ```
 
-3. In der `pubspec.yaml` der App einschalten:
-
-   ```yaml
-   hooks:
-     user_defines:
-       aud_midi_windows:
-         midi2: true
-         midi2_include: third_party/midi2
-   ```
+3. `midi2_include: third_party/midi2` neben `midi2: true` eintragen.
 
 Zur Laufzeit fragt der Shim `MidiApi` (`try_get_activation_factory`),
 `EnsureServiceAvailable` und den API-Modus ab; ohne sie meldet er nur
-Byte-Ports. Wo die API noch nicht zu Windows gehört, muss
-`Windows.Devices.Midi2.dll` des Pakets (`runtimes\win-<arch>\native`)
-neben der ausführbaren Datei liegen. Windows MIDI Services vor dem
+Byte-Ports. Windows 11 25H2 bringt den MIDI-Dienst (`midisrv`) und seine
+Transporte mit, aber nicht die App-API: Wo `Windows.Devices.Midi2` nicht
+registriert ist, muss `Windows.Devices.Midi2.dll` des Pakets
+(`runtimes\win-<arch>\native`) neben der ausführbaren Datei liegen oder
+vor dem Start des Backends geladen sein. Windows MIDI Services vor dem
 Release vom November 2026 kann beim Abbau eines virtuellen Geräts hängen
-(microsoft/MIDI#1047).
+(microsoft/MIDI#1047). Die erste Port-Aufzählung nach einem Neustart von
+Windows wartet etwa 10 Sekunden, bis `midisrv` läuft.
 
 ### Berechtigungen und Paketierung
 
@@ -181,13 +192,12 @@ final class _PrintingHost implements MidiBackendHost {
   Legacy-Modus) meldet das Backend nur Byte-Ports und `virtualPorts` ist
   `null`; WinRT-MIDI-1.0-Ausgänge senden sofort, die Engine plant in
   Software.
-- Nicht geprüft: der Shim gegen das echte Windows SDK und die
-  C++/WinRT-Header, jeder native Aufruf (FFI-Schicht
+- Nicht geprüft: die Midi2-API zur Laufzeit (UMP-Endpoints, Scheduling,
+  virtuelle Geräte), BLE-Pairing und echte Geräte außer dem Microsoft GS
+  Wavetable Synth. Die nativen Aufrufe (FFI-Schicht
   `lib/src/shim/windows_midi_ffi_shim.dart`,
   `lib/src/advertiser/windows_dns_sd_ffi_api.dart`, beide von der
-  Abdeckung ausgenommen), echte Geräte, BLE-Pairing, der Midi2-Pfad und
-  der Hook-Build mit MSVC. Die Windows-Tests unter Mitwirken decken sie
-  ab.
+  Abdeckung ausgenommen) decken die Windows-Tests unter Mitwirken ab.
 
 ## Dokumentation
 
@@ -247,11 +257,11 @@ Der Shim:
 
 Vor 1.0 — die API kann sich zwischen Minor-Versionen ändern.
 
-Implementiert; **noch nicht auf Windows gebaut oder ausgeführt**. Die
-gesamte Dart-Logik ist auf der Dart-VM getestet, der portable Teil des
-Shims auf macOS; der WinRT-Teil ist gegen die Referenz des Windows SDK und
-die IDL von Windows MIDI Services geprüft, aber nie gegen die echten
-Header kompiliert.
+Implementiert; auf Windows 11 25H2 mit MSVC 19.51 und Windows SDK
+10.0.26100 gebaut und ausgeführt, mit und ohne Midi2. **Noch nicht
+ausgeführt:** die Midi2-API selbst (UMP-Endpoints, Scheduling, virtuelle
+Geräte), das BLE-Pairing und ein Treiber wie loopMIDI; auf dem PC war
+keine `Windows.Devices.Midi2`-API registriert.
 
 Wie es geprüft ist:
 
@@ -260,8 +270,10 @@ Wie es geprüft ist:
 | Dart-Unit-Tests, macOS-VM | 100 % Zeilenabdeckung je Datei aus ihrem eigenen Test |
 | Portabler Shim-Kern (`tool/test_native_core.sh`) | Ringpuffer, Event-Queue, Callback-Gate, Worker, BLE-Filter, Uhr-Rechnung, MIDI-Zerlegung; ASan/UBSan und TSan sauber |
 | Byteformat C++ ↔ Dart | Golden-Dateien schreibt der C++-Test, die Dart-Tests dekodieren sie; die Spezifikation virtueller Geräte umgekehrt |
-| WinRT-Shim | kompiliert mit `-Wall -Wextra -Wconversion -Werror` gegen Ersatz-Header der benutzten Projektion (findet Fehler im Shim, keine API-Abweichungen) |
-| Hook | baut nichts für macOS, Linux, Android und iOS |
+| WinRT-Shim, Ersatz-Header | kompiliert mit `-Wall -Wextra -Wconversion -Werror` gegen Ersatz-Header der benutzten Projektion |
+| WinRT-Shim, echte Header | kompiliert mit MSVC 19.51 `/W4` gegen Windows SDK 10.0.26100 und die mitgelieferte Projektion von `Windows.Devices.Midi2`, mit und ohne `AUD_MIDI_WITH_MIDI2` |
+| Hook | baut nichts für macOS, Linux, Android und iOS; baut den Shim für Windows mit und ohne Midi2 |
+| Shim auf Windows 11 25H2 | Kontext und Uhr, jeder Port geöffnet und geschlossen, eine Note auf dem Microsoft GS Wavetable Synth, DNS-SD-Registrierung; mit eingebautem Midi2 und fehlender API fällt er auf Byte-Ports zurück |
 | AOT-Kompilierung (`test/aot/aot_compile_test.dart`) | `dart compile aot-snapshot` des Backends und eines erst bei Bedarf erzeugten Advertisers gelingt; schützt Release-Builds für andere Plattformen vor „Class with illegal cid“ |
 
 ## Mitwirken
@@ -276,15 +288,24 @@ Mit den Build-Voraussetzungen von oben:
 dart test
 ```
 
+Die `pubspec.yaml` des Pakets schaltet Midi2 ein, seine Tests laufen also
+mit dem Shim mit `AUD_MIDI_WITH_MIDI2`. native_toolchain_c kann
+`vcvars64.bat` nicht starten, solange `NoDefaultCurrentDirectoryInExePath`
+gesetzt ist; die Build-Tests werden dann übersprungen.
+
 Tests nur für Windows:
 
 - `test/shim/windows_midi_ffi_shim_test.dart`: Kontext, Uhr, jeder Port
   geöffnet und geschlossen, UMP-Loopback über die Diagnose-Loopback-
   Endpoints (Midi2), Byte-Loopback über einen Treiber wie loopMIDI, eine
   Note auf dem Microsoft GS Wavetable Synth (Smoke-Test).
+- `test/shim/windows_midi_virtual_device_test.dart`: ein virtuelles Gerät
+  erscheint einem anderen Backend als MIDI-1.0-Eingang, eine Note kommt
+  dort an, und der Eingang verschwindet mit dem Gerät; wird ohne
+  virtuelle Geräte übersprungen.
 - `test/advertiser/windows_dns_sd_ffi_api_test.dart`: registriert und
   entfernt `_apple-midi._udp`- und `_midi2._udp`-Dienste.
-- `test/hook/build_test.dart`: der Hook liefert den Shim.
+- `test/hook/build_test.dart`: der Hook liefert den Shim, auch mit Midi2.
 
 ### Bindings neu erzeugen
 

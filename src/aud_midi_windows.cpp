@@ -48,6 +48,16 @@
 #include <winrt/Windows.Storage.Streams.h>
 
 #if AUD_MIDI_WITH_MIDI2
+#if AUD_MIDI_BUNDLED_MIDI2
+// The projection in third_party/midi2 was generated with this C++/WinRT;
+// hook/build.dart checks the Windows SDK before, this catches the rest.
+static_assert(winrt::check_version(CPPWINRT_VERSION, "2.0.250303.5"),
+              "aud_midi_windows: Windows MIDI Services (midi2: true) needs "
+              "C++/WinRT 2.0.250303.5 of Windows SDK 10.0.26100. Update "
+              "Windows to Windows 11 25H2 or later and install the Windows "
+              "11 SDK (10.0.26100) with the Visual Studio Installer, or set "
+              "midi2_include; see the README of aud_midi_windows.");
+#endif
 #include <winrt/Windows.Devices.Midi2.Enumeration.h>
 #include <winrt/Windows.Devices.Midi2.Transports.Virtual.h>
 #include <winrt/Windows.Devices.Midi2.h>

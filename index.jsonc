@@ -9,7 +9,7 @@
   "summary": "The Windows backend of aud_midi: WinRT MIDI 1.0 and, when built in and present, Windows MIDI Services through a C++/WinRT shim; BLE-MIDI pairing; DNS-SD advertising.",
   "domain": [
     "Windows MIDI backend: ports, hotplug, timestamps, UMP, scheduling",
-    "C++/WinRT shim with C API, built by hook, bound by ffigen",
+    "C++/WinRT shim with C API, built by hook, bound by ffigen; bundled Windows.Devices.Midi2 projection (API lock 0.99.92), midi2 user-define",
     "BLE-MIDI pairing, virtual devices, DnsServiceRegister"
   ],
   "interfaces": {
