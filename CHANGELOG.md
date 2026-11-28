@@ -6,6 +6,7 @@
 
 - Bundle the Windows.Devices.Midi2 projection
 - Ask for Windows SDK 10.0.26100 when it is missing
+- Leave Windows Kits elsewhere to the compiler
 
 ## 1.0.0 - 2026-11-14
 

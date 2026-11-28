@@ -81,10 +81,14 @@ void main() {
       expect(check().problem(), contains('10.0.26200.0, has no C++/WinRT'));
     });
 
-    test('reports missing Windows Kits', () {
-      expect(check().problem(), contains('none is installed in ${kits.path}'));
+    test('leaves Windows Kits elsewhere to the compiler', () {
+      expect(check().problem(), isNull);
+      expect(check().newestSdk(), isNull);
+    });
+
+    test('reports Windows Kits without an SDK', () {
       sdk('10.0.19041.0', windowsH: false);
-      expect(check().problem(), contains('none is installed'));
+      expect(check().problem(), contains('none is installed in ${kits.path}'));
     });
 
     test('platform() looks in Program Files (x86)', () {

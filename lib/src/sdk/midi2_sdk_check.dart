@@ -54,7 +54,12 @@ final class Midi2SdkCheck {
   // ...........................................................................
   /// Returns why the bundled projection does not fit the newest Windows SDK
   /// with its remedy; null when it fits.
+  ///
+  /// Without an `Include` folder in [kitsRoot] the Windows Kits may lie
+  /// elsewhere; the check then finds no problem and leaves the verdict to
+  /// the compiler.
   String? problem() {
+    if (!_include.existsSync()) return null;
     final sdk = newestSdk();
     if (sdk == null) {
       return 'aud_midi_windows: Windows MIDI Services (midi2: true) needs '
@@ -63,11 +68,10 @@ final class Midi2SdkCheck {
     }
     final version = cppWinRtVersionOf(sdk);
     if (version == cppWinRtVersion) return null;
-    final name = sdk.uri.pathSegments.lastWhere((s) => s.isNotEmpty);
     final found = version == null ? 'no C++/WinRT' : 'C++/WinRT $version';
     return 'aud_midi_windows: Windows MIDI Services (midi2: true) needs '
         'C++/WinRT $cppWinRtVersion of Windows SDK $sdkVersion, but the '
-        'newest Windows SDK here, $name, has $found. $remedy';
+        'newest Windows SDK here, ${_name(sdk)}, has $found. $remedy';
   }
 
   /// Throws a [StateError] with [problem] when there is one.
@@ -79,12 +83,9 @@ final class Midi2SdkCheck {
   /// The `Include/<version>` folder of the newest Windows SDK with
   /// `um/Windows.h`; null without one.
   Directory? newestSdk() {
-    final include = Directory(
-      '${kitsRoot.path}${Platform.pathSeparator}Include',
-    );
-    if (!include.existsSync()) return null;
+    if (!_include.existsSync()) return null;
     final sdks = [
-      for (final entry in include.listSync())
+      for (final entry in _include.listSync())
         if (entry is Directory && _version(entry) != null && _hasHeaders(entry))
           entry,
     ]..sort((a, b) => _compare(_version(a)!, _version(b)!));
@@ -106,9 +107,14 @@ final class Midi2SdkCheck {
   // Private
   // ######################
 
+  Directory get _include =>
+      Directory('${kitsRoot.path}${Platform.pathSeparator}Include');
+
+  static String _name(Directory folder) =>
+      folder.uri.pathSegments.lastWhere((s) => s.isNotEmpty);
+
   static List<int>? _version(Directory folder) {
-    final name = folder.uri.pathSegments.lastWhere((s) => s.isNotEmpty);
-    final match = RegExp(r'^10\.0\.(\d+)\.(\d+)$').firstMatch(name);
+    final match = RegExp(r'^10\.0\.(\d+)\.(\d+)$').firstMatch(_name(folder));
     if (match == null) return null;
     return [int.parse(match.group(1)!), int.parse(match.group(2)!)];
   }
